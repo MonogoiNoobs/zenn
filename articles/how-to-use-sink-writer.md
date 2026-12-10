@@ -8,6 +8,11 @@ published: true
 
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
+:::message alert
+現在、この記事は**中盤以降、ほとんど間違ったことしか書いていない**ので参考にしないでください。
+気が向いたら直します。
+:::
+
 ## まえがき
 
 [Sink Writer](https://learn.microsoft.com/ja-jp/windows/win32/medfound/sink-writer)は、Media Foundationで簡単に映像・音声ファイルを処理して出力できる便利なコンポーネントである。
@@ -78,6 +83,10 @@ COM用のスマートポインタを使うため、[Windows Implementation Libra
 #include <wil/com.h>
 ```
 
+:::message
+公式が推奨する使用法は「[GitHubの該当リポジトリ](https://github.com/microsoft/wil)から、`master`ブランチの最終更新をダウンロードし、そのまま使う」である。
+:::
+
 ### 標準テンプレートライブラリ
 
 [`std`モジュール](https://cpprefjp.github.io/module/std.html)をインポートすると、マクロを除く全ての標準テンプレートライブラリを取り込める。
@@ -89,6 +98,7 @@ import std;
 ## Media Foundationの準備
 
 COMを扱うため、最初に`CoInitializeEx()`を呼び、Media Foundationを扱う際は続けて`MFStartup()`も呼ぶ。`MFShutdown()`・`CoUninitialize()`で後始末。
+[公式ドキュメント](https://learn.microsoft.com/ja-jp/windows/win32/medfound/media-foundation-and-com)では、Media Foundation利用時、`CoInitializeEx()`は`COINIT_MULTITHREADED`フラグを渡して呼ぶべきとしている。
 `MFStartup()`は`MF_VERSION`マクロを渡す必要がある。
 
 ```cpp
@@ -163,11 +173,16 @@ MFCreateAttributes(std::out_ptr(sink_writer_attributes), 3u);
 
 #### MF_SINK_WRITER_DISABLE_THROTTLING
 
-既定では、Sink Writerの処理速度は意図的に下げられている。
-この制限を外すのが[`MF_SINK_WRITER_DISABLE_THROTTLING`](https://learn.microsoft.com/ja-jp/windows/win32/medfound/mf-sink-writer-disable-throttling)属性。
+:::message alert
+以下の解説は**完全な間違い**なため、無視してください。
+この属性は、**`TRUE`にするのはお勧めしません**。
+:::
 
-ドキュメントにある通り、`IMFAttributes::SetUINT32()`で設定する。
-なお、関数名に`UINT32`とあるが、設定する値は`Windows.h`が定義する`BOOL`型の`TRUE`。
+~~既定では、Sink Writerの処理速度は意図的に下げられている。~~
+~~この制限を外すのが[`MF_SINK_WRITER_DISABLE_THROTTLING`](https://learn.microsoft.com/ja-jp/windows/win32/medfound/mf-sink-writer-disable-throttling)属性。~~
+
+~~ドキュメントにある通り、`IMFAttributes::SetUINT32()`で設定する。~~
+~~なお、関数名に`UINT32`とあるが、設定する値は`Windows.h`が定義する`BOOL`型の`TRUE`。~~
 
 ```cpp
 sink_writer_attributes->SetUINT32(MF_SINK_WRITER_DISABLE_THROTTLING, TRUE);
