@@ -75,4 +75,4 @@ ping 要求ではホスト wkms.sd.apple.com が見つかりませんでした�
 
 ### 参考
 
-https://discussions.apple.com/thread/256344675
+* [Apple Devices bricks phone error 1109 because it is trying bogus server "wkms.sd.apple.com", not wkms-public.apple.com](https://web.archive.org/web/20261114084656/https://discussions.apple.com/thread/256344675)

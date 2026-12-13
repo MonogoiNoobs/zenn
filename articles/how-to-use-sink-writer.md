@@ -1,5 +1,5 @@
 ---
-title: "Media FoundationのSink Writerで未圧縮の映像と音声フレームを処理して(f)MP4に変換する"
+title: "Media FoundationのSink Writerで未圧縮の映像と音声フレームを処理してMP4に変換する"
 emoji: "🎬"
 type: "tech" # tech: 技術記事 / idea: アイデア
 topics: ["windows", "windowsapi", "mediafoundation", "mp4", "cpp"]
@@ -7,11 +7,6 @@ published: true
 ---
 
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
-
-:::message alert
-現在、この記事は**中盤以降、ほとんど間違ったことしか書いていない**ので参考にしないでください。
-気が向いたら直します。
-:::
 
 ## まえがき
 
@@ -23,7 +18,7 @@ published: true
 以下は仮定。
 
 * 入力はYUY2（映像）・PCM（音声…ステレオ・48kHz・16ビット）で30fps
-* 出力(f)MP4はH.264（映像、QVBR）・AAC-LC（音声、CBR）で各種推奨設定を満たす
+* 出力MP4はH.264（映像、QVBR）・AAC-LC（音声、CBR）で各種推奨設定を満たす
 * 解像度はどちらもフルHD（1920 × 1080）
 * ハードウェア処理はしない
 
@@ -114,6 +109,7 @@ CoUninitialize();
 :::message
 WILを使えば後始末を自動化できる。その場合、[WILの公式Wiki](https://github.com/microsoft/wil/wiki/RAII-resource-wrappers#wilunique_call)を参考に、自前で`MFStartup()`用の`wil::unique_call`を書く必要がある。
 
+:::details コード例
 ```cpp
 // MFStartup()用は自前で書く必要がある
 using unique_mfshutdown_call = wil::unique_call<decltype(&::MFShutdown), ::MFShutdown>;
@@ -145,24 +141,24 @@ using unique_mfshutdown_call = wil::unique_call<decltype(&::MFShutdown), ::MFShu
 wil::com_ptr<IMFAttributes> sink_writer_attributes{};
 ```
 
-準備したスマートポインタへ`MFCreateAttributes()`を呼ぶ。`MFCreateAttributes()`は第1引数に`IMFAttributes`への二重ポインタ、第2引数に初期属性数が必要。まず、属性は3つ指定する予定なため、第2引数は`3u`とする。
+準備したスマートポインタへ`MFCreateAttributes()`を呼ぶ。`MFCreateAttributes()`は第1引数に`IMFAttributes`への二重ポインタ、第2引数に初期属性数が必要。まず、属性は1つ指定する予定なため、第2引数は`1u`とする。
 
 第1引数の渡し方は3通り。1つ目は`put()`。
 
 ```cpp
-MFCreateAttributes(sink_writer_attributes.put(), 3u);
+MFCreateAttributes(sink_writer_attributes.put(), 1u);
 ```
 
 2つ目は`wil::com_ptr`の`&`演算子。これは前述の`put()`の略記。
 
 ```cpp
-MFCreateAttributes(&sink_writer_attributes, 3u);
+MFCreateAttributes(&sink_writer_attributes, 1u);
 ```
 
 3つ目はC++23以降の標準テンプレートライブラリにある[`std::out_ptr()`](https://cpprefjp.github.io/reference/memory/out_ptr.html)。
 
 ```cpp
-MFCreateAttributes(std::out_ptr(sink_writer_attributes), 3u);
+MFCreateAttributes(std::out_ptr(sink_writer_attributes), 1u);
 ```
 
 以降、同様の処理には`std::out_ptr()`を使う。
@@ -171,57 +167,24 @@ MFCreateAttributes(std::out_ptr(sink_writer_attributes), 3u);
 
 次に、必要な属性を設定していく。
 
-#### MF_SINK_WRITER_DISABLE_THROTTLING
-
-:::message alert
-以下の解説は**完全な間違い**なため、無視してください。
-この属性は、**`TRUE`にするのはお勧めしません**。
-:::
-
-~~既定では、Sink Writerの処理速度は意図的に下げられている。~~
-~~この制限を外すのが[`MF_SINK_WRITER_DISABLE_THROTTLING`](https://learn.microsoft.com/ja-jp/windows/win32/medfound/mf-sink-writer-disable-throttling)属性。~~
-
-~~ドキュメントにある通り、`IMFAttributes::SetUINT32()`で設定する。~~
-~~なお、関数名に`UINT32`とあるが、設定する値は`Windows.h`が定義する`BOOL`型の`TRUE`。~~
-
-```cpp
-sink_writer_attributes->SetUINT32(MF_SINK_WRITER_DISABLE_THROTTLING, TRUE);
-```
-
-:::message
-単に`true`でも可。以下、[公式ドキュメント](https://learn.microsoft.com/ja-jp/cpp/cpp/bool-cpp)より引用。
-
->bool 型は整数の上位変換に使用されます。 bool 型の rvalue は int 型の rvalue に変換できます。false は 0 に、true は 1 になります。
-:::
-
-#### MF_MPEG4SINK_MOOV_BEFORE_MDAT
-
-既定では、Sink Writerが出力するMP4はデータ（以下、mdatアトム）→メタ情報（以下、moovアトム）という構造になる。
-しかし、昨今のMP4は（取り分け動画サイトでは）moovアトムが最初に来るのが期待されている。
-[`MF_MPEG4SINK_MOOV_BEFORE_MDAT`](https://learn.microsoft.com/ja-jp/windows/win32/medfound/mf-mpeg4sink-moov-before-mdat)属性を設定すれば、そのようなMP4を出力できる。
-
-```cpp
-sink_writer_attributes->SetUINT32(MF_MPEG4SINK_MOOV_BEFORE_MDAT, TRUE);
-```
-
-:::message
-後述するが、同時に`MF_TRANSCODE_CONTAINERTYPE`を`MFTranscodeContainerType_FMPEG4`にする必要がある。
-:::
-
 #### MF_TRANSCODE_CONTAINERTYPE
 
-後述の`MFCreateSinkWriterFromURL()`でSink Writerを作る際、拡張子が「.mp4」ならば、自動で`MFTranscodeContainerType_MPEG4`に設定される。
-しかし、`MF_MPEG4SINK_MOOV_BEFORE_MDAT`を正常動作させるには、手動で`MFTranscodeContainerType_FMPEG4`に設定し、実際にはFragmented MP4を出力する必要がある。
-
-:::message alert
-`MFTranscodeContainerType_MPEG4`で`MF_MPEG4SINK_MOOV_BEFORE_MDAT`を有効にすると、**moovアトムがmdatアトムに置き換わった不正なMP4**が出力されてしまう。
-:::
-
-[`MF_TRANSCODE_CONTAINERTYPE`](https://learn.microsoft.com/ja-jp/windows/win32/medfound/mf-transcode-containertype)は`IMFAttributes::SetGUID()`で設定する。
+[`MF_TRANSCODE_CONTAINERTYPE`](https://learn.microsoft.com/ja-jp/windows/win32/medfound/mf-transcode-containertype)を`IMFAttributes::SetGUID()`で設定する。
 
 ```cpp
-sink_writer_attributes->SetGUID(MF_TRANSCODE_CONTAINERTYPE, MFTranscodeContainerType_FMPEG4);
+sink_writer_attributes->SetGUID(MF_TRANSCODE_CONTAINERTYPE, MFTranscodeContainerType_MPEG4);
 ```
+
+:::message
+後述の`MFCreateSinkWriterFromURL()`でSink Writerを作る際、拡張子が「.mp4」ならば、自動で`MFTranscodeContainerType_MPEG4`に設定される。
+:::
+
+:::message alert
+**[`MF_MPEG4SINK_MOOV_BEFORE_MDAT`](https://learn.microsoft.com/ja-jp/windows/win32/medfound/mf-mpeg4sink-moov-before-mdat)属性は壊れているので使わない。**
+一見するとfast-startのMP4を書き出してくれそうな属性だが、これは`MFTranscodeContainerType_MPEG4`と組み合わせると、不正なMP4を出力するバグがある。
+
+@[card](https://github.com/microsoft/media-foundation/issues/59)
+:::
 
 ### Sink Writerの作成
 
@@ -481,6 +444,8 @@ sink_writer->Finalize();
 
 Sink Writerに情報を送るには、`IMFSample`に格納してから`IMFSinkWriter::WriteSample()`で渡す。
 
+今度は交互に送る。順番はどちらでもよい。
+
 以降、`IMFSinkWriter::BeginWriting()`〜`IMFSinkWriter::Finalize()`間で、かつ実際にはループ処理。
 
 ### 映像
@@ -524,6 +489,11 @@ MFCreateMediaBufferFromMediaType
 );
 ```
 
+:::message
+公式ドキュメントでは`MFCreateMediaBufferFromMediaType()`の第4引数は「最小メモリアラインメント（0で既定）」とあるが、**実際のサイズを指定するのか、[`MFCreateAlignedMemoryBuffer()`](https://learn.microsoft.com/en-us/windows/win32/api/mfapi/nf-mfapi-mfcreatealignedmemorybuffer)に渡すマクロと同じものを指定するのかは不明。**
+上記マクロは全て、実際のサイズより1少ない。
+:::
+
 未圧縮の映像フレームを`IMFMediaBuffer`に渡すには、①[`IMF2DBuffer2`](https://learn.microsoft.com/ja-jp/windows/win32/api/mfobjects/nn-mfobjects-imf2dbuffer2)を問い合わせ、②書き込み専用フラグで`IMF2DBuffer2::Lock2DSize()`を呼び、③一時的に取得したポインタの先にヘルパー関数`MFCopyImage()`で書き込み、④`IMF2DBuffer2::Unlock2D()`を呼んで処理を終えればいい。
 
 :::message
@@ -534,9 +504,9 @@ MFCreateMediaBufferFromMediaType
 `wil::com_ptr`は`query<IDesiredInterface>()`で簡単に問い合わせられる。
 
 ```cpp
-uint8_t *scanline_begin{};
+unsigned char *scanline_begin{};
 long stride{};
-uint8_t *buffer_begin{};
+unsigned char *buffer_begin{};
 DWORD buffer_length{};
 
 video_buffer.query<IMF2DBuffer2>()->Lock2DSize
@@ -567,8 +537,7 @@ MFCopyImage
 
 	// 書込元のストライド値（左）
 	// ＝　書込元の走査線1本分の容量（右）
-	// ＝　既定ストライド値
-	stride, stride,
+	1920l * 2, 1920ul * 2,
 
 	// 高さ
 	1080ul
@@ -626,7 +595,7 @@ MFCreateMediaBufferFromMediaType
 (
 	input_audio_media_type.get(),
 	audio_sample_duration,
-	audio_sample_size, // 要求する最小サイズ
+	raw_audio_sample_size, // 要求する最小サイズ
 	0,
 	std::out_ptr(audio_buffer)
 );
@@ -641,11 +610,11 @@ DWORD audio_data_max_size{};
 
 audio_buffer->Lock(&audio_sample_begin, &audio_data_max_size, nullptr);
 
-std::copy_n(raw_audio_sample_begin, audio_sample_size, audio_sample_begin);
+std::copy_n(raw_audio_sample_begin, raw_audio_sample_size, audio_sample_begin);
 
 audio_buffer->Unlock();
 
-audio_buffer->SetCurrentLength(audio_sample_size);
+audio_buffer->SetCurrentLength(raw_audio_sample_size);
 ```
 
 同様に`IMFSample`に格納し、送る。
@@ -663,9 +632,14 @@ sink_writer->WriteSample(audio_index, audio_sample.get());
 
 ここまでで1ループ。
 
+### 全サンプル送出済の通知
+
+全サンプルを送出したストリームは、[`IMFSinkWriter::NotifyEndOfSegment()`](https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nf-mfreadwrite-imfsinkwriter-notifyendofsegment)でその旨をSink Writerに知らせる。
+
+
 ## 完了
 
-`IMFSinkWriter::Finalize()`がサンプルを処理し、MP4を出力する。
+`IMFSinkWriter::Finalize()`で後始末。
 
 ## あとがき
 
