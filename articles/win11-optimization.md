@@ -8,7 +8,7 @@ published: true
 
 （註・ここで言う「Windows 11」はAMD64版を想定）
 
-`HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Segment Heap`に`Enabled`という名前の`DWORD`値を作成し、値を`3`に設定。
+`HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Segment Heap`に`Enabled`という名前の`DWORD`値を作成し、値を`3`にしてWindowsを再起動。
 
 ## 解説
 
