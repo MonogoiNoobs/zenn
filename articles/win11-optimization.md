@@ -12,10 +12,10 @@ published: true
 
 ## 解説
 
-システム全体のヒープメモリ割り当て戦略を、新型の「セグメント・ヒープ」に強制する（0ビット目でセグメント・ヒープ有効化、1ビット目で追加の最適化設定を有効化。両方有効化すると`0b11`、すなわち`3`）。
+システム全体のヒープメモリ割り当て戦略を、新型の「セグメント・ヒープ」に強制する（0ビット目でセグメント・ヒープ有効化、1ビット目で追加の最適化設定を有効化。両方有効化すると`0b11`、すなわち`3`^[https://news.ycombinator.com/item?id=47859803]）。
 互換性のため、既定では全体で有効化されていない（新しく出たため考慮不要なArm64版を除く）。
 
-マニフェストでビルド時に個別で有効化されている場合もあり（[例・Edge](https://forest.watch.impress.co.jp/docs/news/1259773.html)）、この場合は設定前から既に使用している。
+[マニフェストでビルド時に個別で有効化](https://learn.microsoft.com/en-us/windows/win32/sbscs/application-manifests#heaptype)されている場合もあり（[例・Edge](https://forest.watch.impress.co.jp/docs/news/1259773.html)）、この場合は既に同様の設定が個別に有効化されている。
 
 ## 出典
 

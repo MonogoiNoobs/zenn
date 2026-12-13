@@ -34,7 +34,7 @@ how to fix it, please visit the webpage mentioned above.
 ```
 
 公式の[Apple PKI](https://www.apple.com/certificateauthority/)ページにあるApple Root Certificatesを全て「信頼されたルート証明機関」に入れ、[リカバリモード](https://support.apple.com/ja-jp/118430)にし、再度やると成功した。
-
+たとえAppleのものと言えど、手動で外部のルート証明書を追加するのは危険なので注意。
 
 ### 参考
 
